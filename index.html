@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User App</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Arial', sans-serif; }
+        body { background-color: #0d111a; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+        .app-container { width: 100%; max-width: 450px; height: 100vh; background: #111625; box-shadow: 0 0 20px rgba(0,0,0,0.5); display: flex; flex-direction: column; position: relative; overflow: hidden; color: #ffffff; }
+
+        /* Auth Styles */
+        .auth-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #111625; z-index: 100; display: flex; flex-direction: column; justify-content: center; padding: 30px; overflow-y: auto; }
+        .auth-header { text-align: center; margin-bottom: 30px; }
+        .auth-header h1 { font-size: 28px; font-weight: bold; background: linear-gradient(to right, #8E2DE2, #4A00E0); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 5px; }
+        .auth-header p { color: #a0aec0; font-size: 14px; }
+        .input-group { margin-bottom: 18px; position: relative; }
+        .input-group label { display: block; font-size: 12px; color: #a0aec0; margin-bottom: 6px; font-weight: bold; }
+        .input-wrapper { position: relative; display: flex; align-items: center; }
+        .input-wrapper i { position: absolute; left: 15px; color: #707890; font-size: 16px; }
+        .auth-input { width: 100%; padding: 12px 15px 12px 45px; background: #161c30; border: 1px solid #222b42; border-radius: 8px; color: white; font-size: 14px; transition: 0.3s; }
+        .auth-input:focus { border-color: #8E2DE2; outline: none; box-shadow: 0 0 10px rgba(142, 45, 226, 0.2); }
+        .auth-btn { width: 100%; padding: 13px; background: linear-gradient(to right, #8E2DE2, #4A00E0); color: white; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 10px; box-shadow: 0 4px 15px rgba(74, 0, 224, 0.4); }
+        .auth-switch { text-align: center; margin-top: 20px; font-size: 13px; color: #a0aec0; }
+        .auth-switch span { color: #00a2ff; cursor: pointer; font-weight: bold; }
+        .spinner { display: none; width: 20px; height: 20px; border: 3px solid rgba(255,255,255,0.3); border-radius: 50%; border-top-color: white; animation: spin 1s ease infinite; margin: 0 auto; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* App Content Styles */
+        .app-header { background: linear-gradient(to right, #8E2DE2, #4A00E0); color: white; padding: 20px; text-align: center; font-size: 20px; font-weight: bold; box-shadow: 0 4px 15px rgba(0,0,0,0.3); position: relative; z-index: 10; }
+        .back-btn { position: absolute; left: 20px; top: 50%; transform: translateY(-50%); color: white; font-size: 18px; cursor: pointer; display: none; }
+        .fixed-top-bar { position: sticky; top: 0; background: #111625; z-index: 5; padding: 15px 20px; border-bottom: 1px solid #1f2638; }
+        .welcome-section { display: flex; justify-content: space-between; align-items: center; background: #161c30; padding: 12px 15px; border-radius: 10px; border: 1px solid #222b42; }
+        .welcome-text h2 { font-size: 16px; color: #ffffff; }
+        .welcome-text p { font-size: 12px; color: #a0aec0; margin-top: 3px; }
+        .balance-container { display: flex; flex-direction: column; align-items: center; cursor: pointer; background: #1f2638; padding: 6px 12px; border-radius: 8px; }
+        .balance-container i { font-size: 22px; color: #ffb100; }
+        .balance-amount { font-size: 11px; font-weight: bold; color: #00a2ff; margin-top: 2px; }
+        .app-content { flex: 1; overflow-y: auto; margin-bottom: 70px; background-color: #111625; }
+        .page-padding { padding: 20px; }
+        .page { display: none; animation: fadeIn 0.3s ease; }
+        .page.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Notice */
+        .notice-container { background: #191635; border: 1px solid #30245a; border-radius: 8px; padding: 10px 12px; margin-bottom: 15px; display: flex; align-items: center; gap: 10px; overflow: hidden; }
+        .notice-container i { color: #ffb100; font-size: 16px; z-index: 2; background: #191635; padding-right: 5px; }
+        .marquee-box { flex: 1; overflow: hidden; position: relative; display: flex; }
+        .marquee-text { display: inline-block; white-space: nowrap; color: #00e676; font-size: 14px; font-weight: bold; padding-left: 100%; animation: permanentMarquee 12s linear infinite; }
+        @keyframes permanentMarquee { 0% { transform: translate3d(0, 0, 0); } 100% { transform: translate3d(-100%, 0, 0); } }
+
+        /* Telegram Bot Button Styles */
+        .telegram-bot-container { background: #161c30; border: 1px solid #222b42; border-radius: 12px; padding: 30px 20px; margin-top: 10px; margin-bottom: 20px; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
+        .telegram-icon-wrapper { font-size: 55px; color: #0088cc; margin-bottom: 12px; animation: botBounce 2s infinite; }
+        .bot-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; background: linear-gradient(to right, #0088cc, #00a2ff); color: white; padding: 14px 24px; border: none; border-radius: 8px; font-size: 18px; font-weight: bold; text-decoration: none; cursor: pointer; width: 100%; box-shadow: 0 4px 15px rgba(0, 136, 204, 0.4); transition: 0.3s; }
+        .bot-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0, 136, 204, 0.6); }
+        @keyframes botBounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+
+        /* Forms & Buttons */
+        .form-group { margin-top: 15px; }
+        .form-group label { display: block; font-size: 14px; font-weight: bold; color: #a0aec0; margin-bottom: 5px; }
+        .form-control { width: 100%; padding: 10px; border: 1px solid #222b42; background-color: #161c30; color: #fff; border-radius: 6px; font-size: 14px; }
+        .form-control:focus { border-color: #8E2DE2; outline: none; box-shadow: 0 0 10px rgba(142, 45, 226, 0.2); }
+        textarea.form-control { resize: vertical; height: 80px; }
+        
+        .btn { display: inline-block; background: #4A00E0; color: white; padding: 12px 20px; border: none; border-radius: 6px; cursor: pointer; margin-top: 15px; text-decoration: none; font-weight: bold; text-align: center; width: 100%; transition: background 0.2s; }
+        .btn:hover { background: #8E2DE2; }
+        .btn:disabled { background: #222b42; color: #707890; cursor: not-allowed; }
+        
+        .dot-loader { display: none; align-items: center; justify-content: center; gap: 4px; height: 18px; }
+        .dot-loader span { width: 6px; height: 6px; background-color: white; border-radius: 50%; display: inline-block; animation: dotBounce 1.4s infinite ease-in-out both; }
+        .dot-loader span:nth-child(1) { animation-delay: -0.32s; }
+        .dot-loader span:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes dotBounce { 0%, 80%, 100% { transform: scale(0); } 40% { transform: scale(1.0); } }
+
+        /* Instruction Links & Copy Button */
+        .instruction-text { color: #a0aec0; font-size: 14px; line-height: 1.6; word-wrap: break-word; }
+        .instruction-text a { color: #00a2ff; text-decoration: underline; font-weight: bold; cursor: pointer; }
+        .link-copy-btn { background: #222b42; color: #fff; border: none; padding: 3px 8px; font-size: 11px; border-radius: 4px; cursor: pointer; margin-left: 5px; }
+
+        /* Refer & Profile */
+        .stat-box { flex: 1; background: #161c30; border: 1px solid #222b42; padding: 15px; border-radius: 12px; text-align: center; }
+        .stat-box i { font-size: 20px; color: #8E2DE2; margin-bottom: 8px; }
+        .stat-box p { font-size: 12px; color: #a0aec0; }
+        .stat-box h3 { font-size: 18px; color: #ffffff; margin-top: 5px; font-weight: bold; }
+        .refer-stats-container { display: flex; gap: 15px; margin-top: 20px; margin-bottom: 20px; }
+        .refer-code-card { background: #161c30; border: 1px solid #222b42; border-radius: 12px; padding: 25px 20px; }
+        .code-display { background: #1f2638; padding: 12px; font-size: 22px; font-weight: bold; letter-spacing: 2px; color: #ffb100; border-radius: 8px; border: 2px dashed #222b42; margin-bottom: 15px; text-align: center; width: 100%; }
+        .link-input-wrapper { display: flex; background: #1f2638; border: 1px solid #222b42; border-radius: 8px; overflow: hidden; align-items: center; padding: 0 10px; margin-top: 15px; }
+        .link-text { flex: 1; background: transparent; border: none; color: #00a2ff; padding: 12px 5px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .inner-copy-btn { background: #222b42; color: #fff; border: none; padding: 6px 12px; font-size: 11px; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        .profile-img-container { width: 100px; height: 100px; margin: 0 auto; border-radius: 50%; overflow: hidden; border: 3px solid #8E2DE2; background: #1f2638; }
+        .profile-img-container img { width: 100%; height: 100%; object-fit: cover; }
+        .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin: 25px 0; }
+        .action-box { background: #161c30; border: 1px solid #222b42; border-radius: 12px; padding: 20px 15px; text-align: center; cursor: pointer; transition: 0.3s; }
+        .action-box:hover { border-color: #8E2DE2; transform: translateY(-2px); }
+        .action-box-icon { width: 50px; height: 50px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 22px; margin: 0 auto 12px auto; }
+        .action-box-icon.withdraw { background: rgba(0, 162, 255, 0.15); color: #00a2ff; }
+        .action-box-icon.edit { background: rgba(142, 45, 226, 0.15); color: #8E2DE2; }
+        .action-box h3 { font-size: 15px; color: #ffffff; margin-bottom: 4px; }
+        .action-box p { font-size: 11px; color: #707890; }
+        .toast-notification { position: absolute; bottom: 85px; left: 50%; transform: translateX(-50%) translateY(20px); background: rgba(28, 189, 85, 0.95); color: white; padding: 10px 20px; border-radius: 30px; font-size: 13px; font-weight: bold; z-index: 999; opacity: 0; pointer-events: none; transition: all 0.3s ease; display: flex; align-items: center; gap: 8px; }
+        .toast-notification.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+        /* Bottom Nav */
+        .bottom-nav { position: absolute; bottom: 0; left: 0; width: 100%; height: 70px; background: #161c30; display: flex; justify-content: space-around; align-items: center; border-top: 1px solid #222b42; box-shadow: 0 -4px 15px rgba(0,0,0,0.3); z-index: 10; }
+        .nav-item { display: flex; flex-direction: column; align-items: center; color: #707890; cursor: pointer; font-size: 11px; transition: 0.3s; flex: 1; padding: 10px 0; }
+        .nav-item i { font-size: 20px; margin-bottom: 4px; }
+        .nav-item.active { color: #8E2DE2; }
+
+        /* Success Popup */
+        .success-popup-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(17, 22, 37, 0.85); backdrop-filter: blur(5px); z-index: 200; display: none; justify-content: center; align-items: center; padding: 20px; }
+        .success-popup-card { background: #ffffff; border-radius: 20px; padding: 35px 25px; text-align: center; max-width: 320px; width: 100%; box-shadow: 0 10px 30px rgba(0,0,0,0.5); transform: scale(0.7); opacity: 0; transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); }
+        .success-popup-overlay.show { display: flex; }
+        .success-popup-overlay.show .success-popup-card { transform: scale(1); opacity: 1; }
+        .success-icon-circle { width: 110px; height: 110px; border: 4px solid #e1f7ec; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 30px auto; background: #ffffff; }
+        .success-icon-circle i { font-size: 45px; color: #2ece76; transform: scale(0); animation: popCheck 0.4s 0.3s forwards cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        @keyframes popCheck { to { transform: scale(1); } }
+        .success-popup-card h2 { font-size: 32px; color: #4a4a4a; margin-bottom: 12px; font-weight: bold; }
+        .success-popup-card p { font-size: 16px; color: #7b7b7b; margin-bottom: 30px; }
+        .popup-ok-btn { background: #1cbd55; color: white; border: none; padding: 12px 0; font-size: 16px; font-weight: bold; border-radius: 10px; cursor: pointer; transition: 0.2s; width: 100%; }
+        .popup-ok-btn:hover { background: #179b44; box-shadow: 0 5px 15px rgba(28, 189, 85, 0.3); }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <div id="login-screen" class="auth-screen">
+            <div class="auth-header"><h1>Welcome Back</h1><p>আপনার অ্যাকাউন্টে লগইন করুন</p></div>
+            <form id="login-form">
+                <div class="input-group"><label>EMAIL ADDRESS</label><div class="input-wrapper"><i class="fas fa-envelope"></i><input type="email" id="login-email" class="auth-input" required></div></div>
+                <div class="input-group"><label>PASSWORD</label><div class="input-wrapper"><i class="fas fa-lock"></i><input type="password" id="login-password" class="auth-input" required></div></div>
+                <div class="input-group" style="display: flex; justify-content: center; margin-top: 15px;">
+                    <div class="cf-turnstile" data-sitekey="1x00000000000000000000AA" data-theme="dark" id="login-captcha"></div>
+                </div>
+                <button type="submit" class="auth-btn" id="login-btn-text">লগইন করুন</button><div class="spinner" id="login-spinner"></div>
+            </form>
+            <div class="auth-switch">নতুন ইউজার? <span onclick="toggleAuth('signup')">সাইনআপ করুন</span></div>
+        </div>
+
+        <div id="signup-screen" class="auth-screen" style="display: none;">
+            <div class="auth-header"><h1>Create Account</h1><p>নতুন অ্যাকাউন্ট তৈরি করে ইনকাম শুরু করুন</p></div>
+            <form id="signup-form">
+                <div class="input-group"><label>FULL NAME</label><div class="input-wrapper"><i class="fas fa-user"></i><input type="text" id="signup-name" class="auth-input" required></div></div>
+                <div class="input-group"><label>EMAIL ADDRESS</label><div class="input-wrapper"><i class="fas fa-envelope"></i><input type="email" id="signup-email" class="auth-input" required></div></div>
+                <div class="input-group"><label>PASSWORD</label><div class="input-wrapper"><i class="fas fa-lock"></i><input type="password" id="signup-password" class="auth-input" required></div></div>
+                <div class="input-group"><label>REFER CODE (REQUIRED)</label><div class="input-wrapper"><i class="fas fa-gift"></i><input type="text" id="signup-refer" class="auth-input" required></div></div>
+                <div class="input-group" style="display: flex; justify-content: center; margin-top: 15px;">
+                    <div class="cf-turnstile" data-sitekey="1x00000000000000000000AA" data-theme="dark" id="signup-captcha"></div>
+                </div>
+                <button type="submit" class="auth-btn" id="signup-btn-text">সাইনআপ করুন</button><div class="spinner" id="signup-spinner"></div>
+            </form>
+            <div class="auth-switch">একাউন্ট আছে? <span onclick="toggleAuth('login')">লগইন করুন</span></div>
+        </div>
+
+        <div class="app-header"><i class="fas fa-arrow-left back-btn" id="back-icon" onclick="goBack()"></i><span id="app-title">Home</span></div>
+
+        <div class="fixed-top-bar" id="top-bar">
+            <div class="welcome-section">
+                <div class="welcome-text"><h2 id="user-display-name">স্বাগতম!</h2><p>নিচের বাটনটি ব্যবহার করে শুরু করুন</p></div>
+                <div class="balance-container"><i class="fas fa-coins"></i><span class="balance-amount" id="main-balance">৳০.০০</span></div>
+            </div>
+        </div>
+
+        <div class="app-content">
+            <div id="home" class="page active">
+                <div class="page-padding">
+                    <div class="notice-container"><i class="fas fa-bullhorn"></i><div class="marquee-box"><div class="marquee-text">সবাই বেশি জব করেন ফ্রিতে জব করে প্রতিদিন ২০০---৫۰۰ টাকা ইনকাম 😍💸</div></div></div>
+                    
+                    <div class="telegram-bot-container">
+                        <div class="telegram-icon-wrapper">
+                            <i class="fab fa-telegram"></i>
+                        </div>
+                        <a href="https://t.me/microtasks39_bot" target="_blank" rel="noopener noreferrer" class="bot-btn">
+                            <i class="fas fa-play"></i> Start Bot
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <div id="task-details" class="page">
+                <div class="page-padding">
+                    <div style="text-align: center;"><img id="detail-task-img" src="" style="width: 100%; max-height: 200px; object-fit: cover; border-radius: 10px; margin-bottom: 15px;"></div>
+                    <h2 id="detail-task-title" style="color: #fff; margin-bottom: 10px;"></h2>
+                    <h3 style="color: #1cbd55; margin-bottom: 15px;">পুরস্কার: ৳<span id="detail-task-amount"></span></h3>
+                    <div style="background: #161c30; padding: 15px; border-radius: 8px; border: 1px solid #222b42; margin-bottom: 20px;">
+                        <h4 style="color: #8E2DE2; margin-bottom: 10px;"><i class="fas fa-info-circle"></i> কিভাবে করবেন:</h4>
+                        <div id="detail-task-instructions" class="instruction-text"></div>
+                    </div>
+                    <form id="task-submit-form" onsubmit="submitTask(event)" style="border-top: 1px solid #222b42; padding-top: 20px;">
+                        <input type="hidden" id="current-task-id">
+                        <div id="screenshot-inputs-container" class="form-group"></div>
+                        <div class="form-group">
+                            <label><i class="fas fa-comment-alt"></i> আপনার মতামত লিখুন:</label>
+                            <textarea class="form-control" placeholder="আপনার মতামত এবং ইউজার নাম লিখুন..." required id="task-comment"></textarea>
+                        </div>
+                        <button type="submit" class="btn" id="submit-btn" style="background: #1cbd55;">
+                            <span id="btn-text-content"><i class="fas fa-paper-plane"></i> জমা দিন</span>
+                            <div class="dot-loader" id="btn-loader-content"><span></span><span></span><span></span></div>
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <div id="refer" class="page">
+                <div class="page-padding">
+                    <h2>Refer & Earn</h2>
+                    <div class="refer-stats-container">
+                        <div class="stat-box"><i class="fas fa-users"></i><p>Total Referred</p><h3 id="total-referred">0</h3></div>
+                        <div class="stat-box"><i class="fas fa-gift"></i><p>Refer Bonus</p><h3 style="color: #00e676;">৳৩.০০</h3></div>
+                    </div>
+                    <div class="refer-code-card">
+                        <span style="color: #a0aec0; font-size: 13px; display: block; margin-bottom: 8px;"><i class="fas fa-fingerprint"></i> আপনার রেফারেল কোড</span>
+                        <div class="code-display" id="my-referral-code">Loading...</div>
+                        <button class="btn" style="background: #8E2DE2; margin-top: 0; margin-bottom: 20px;" onclick="copyText(document.getElementById('my-referral-code').innerText, this, 'Code')"><i class="fas fa-copy"></i> Copy Code</button>
+                        <span style="color: #a0aec0; font-size: 13px; display: block; margin-bottom: 8px;"><i class="fas fa-link"></i> রেফারেল লিংক</span>
+                        <div class="link-input-wrapper">
+                            <div class="link-text" id="my-referral-link">Loading...</div>
+                            <button class="inner-copy-btn" onclick="copyText(document.getElementById('my-referral-link').innerText, this, 'Link')">Copy</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="profile" class="page">
+                <div class="page-padding">
+                    <h2>My Profile</h2>
+                    <div style="text-align: center; margin: 25px 0 15px 0;">
+                        <div class="profile-img-container"><img id="profile-pic" src="https://i.postimg.cc/FRyq7c1v/IMG-20251128-073435.jpg" alt="Profile"></div>
+                        <h3 style="margin-top: 12px; color: #fff;" id="profile-user-name">User</h3>
+                        <p style="color: #a0aec0; font-size: 13px;" id="profile-user-email">email@example.com</p>
+                    </div>
+                    <div class="action-grid">
+                        <div class="action-box" onclick="alert('Withdraw শীঘ্রই আসছে!')"><div class="action-box-icon withdraw"><i class="fas fa-wallet"></i></div><h3>Withdraw</h3><p>টাকা ক্যাশআউট করুন</p></div>
+                        <div class="action-box" onclick="switchTab('edit-profile', 'Edit Profile', null, true)"><div class="action-box-icon edit"><i class="fas fa-user-pen"></i></div><h3>Edit Profile</h3><p>প্রোফাইল আপডেট করুন</p></div>
+                    </div>
+                    <button class="btn" style="background: #ff4d4d;" onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</button>
+                </div>
+            </div>
+
+            <div id="edit-profile" class="page">
+                <div class="page-padding">
+                    <h2>Edit Profile</h2>
+                    <div style="text-align: center; margin: 30px 0 20px 0;">
+                        <div class="profile-img-container" style="cursor: pointer; position: relative;" onclick="document.getElementById('edit-photo-input').click()">
+                            <img id="edit-preview-pic" src="https://i.postimg.cc/FRyq7c1v/IMG-20251128-073435.jpg" alt="Preview">
+                            <div style="position: absolute; bottom: 0; background: rgba(0,0,0,0.6); color: white; text-align: center; padding: 5px 0; font-size: 11px; width: 100%;"><i class="fas fa-camera"></i> Change</div>
+                        </div>
+                        <input type="file" id="edit-photo-input" accept="image/*" style="display: none;" onchange="previewPic(event)">
+                    </div>
+                    <form onsubmit="saveProfile(event)">
+                        <div class="form-group"><label><i class="fas fa-user"></i> নাম পরিবর্তন করুন</label><input type="text" id="edit-name-input" class="form-control" required></div>
+                        <button type="submit" class="btn" style="background: #8E2DE2;"><i class="fas fa-save"></i> Save Changes</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div id="toast" class="toast-notification"><i class="fas fa-check-circle"></i> <span id="toast-msg">Copied!</span></div>
+
+        <div id="success-popup" class="success-popup-overlay">
+            <div class="success-popup-card">
+                <div class="success-icon-circle"><i class="fas fa-check"></i></div>
+                <h2>Submitted!</h2>
+                <p>Awaiting admin approval.</p>
+                <button class="popup-ok-btn" onclick="closeSuccessPopup()">OK</button>
+            </div>
+        </div>
+
+        <div class="bottom-nav">
+            <div class="nav-item active" onclick="switchTab('home', 'Home', this)"><i class="fas fa-home"></i><span>Home</span></div>
+            <div class="nav-item" onclick="switchTab('refer', 'Refer', this)"><i class="fas fa-user-plus"></i><span>Refer</span></div>
+            <div class="nav-item" onclick="switchTab('profile', 'Profile', this)"><i class="fas fa-user-circle"></i><span>Profile</span></div>
+        </div>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyCXSZBuayoeWABsDaW1D4Jm6d9cwteQHDw",
+            authDomain: "income-site-34a14.firebaseapp.com",
+            databaseURL: "https://income-site-34a14-default-rtdb.firebaseio.com",
+            projectId: "income-site-34a14",
+            storageBucket: "income-site-34a14.firebasestorage.app",
+            messagingSenderId: "774196840380",
+            appId: "1:774196840380:web:c5e561dc5826c547248db9"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.database();
+
+        let currentUserData = null;
+        let selectedPhotoBase64 = null;
+        let userListenerRef = null;
+        let referListenerRef = null;
+
+        function toggleAuth(screen) { 
+            document.getElementById('login-screen').style.display = screen === 'login' ? 'flex' : 'none'; 
+            document.getElementById('signup-screen').style.display = screen === 'signup' ? 'flex' : 'none'; 
+        }
+        function generateCode() { const c = 'abcdefghijklmnopqrstuvwxyz0123456789'; let r = ''; for(let i=0; i<8; i++) r += c.charAt(Math.floor(Math.random() * c.length)); return r; }
+
+        document.getElementById('signup-form').addEventListener('submit', async function(e) {
+            e.preventDefault(); 
+
+            if(localStorage.getItem('isRegistered') === 'true') {
+                alert("দুঃখিত! এই ডিভাইস থেকে ইতিমধ্যে একটি অ্যাকাউন্ট তৈরি করা হয়েছে। আপনি আর নতুন অ্যাকাউন্ট তৈরি করতে পারবেন না।");
+                turnstile.reset('#signup-captcha');
+                return;
+            }
+
+            const turnstileResponse = turnstile.getResponse('#signup-captcha');
+            if (!turnstileResponse) {
+                alert("অনুগ্রহ করে ভেরিফিকেশনটি সম্পূর্ণ হতে দিন!");
+                return;
+            }
+
+            const name = document.getElementById('signup-name').value; 
+            const email = document.getElementById('signup-email').value; 
+            const password = document.getElementById('signup-password').value; 
+            const referCode = document.getElementById('signup-refer').value.trim().toLowerCase();
+            
+            if(!referCode) {
+                alert("রেফার কোড দেওয়া বাধ্যতামূলক! রেফার কোড ছাড়া অ্যাকাউন্ট খোলা যাবে না।");
+                turnstile.reset('#signup-captcha');
+                return;
+            }
+
+            document.getElementById('signup-btn-text').style.display = 'none'; 
+            document.getElementById('signup-spinner').style.display = 'block'; 
+            let referrerUid = null;
+
+            try { 
+                const snap = await db.ref('referralCodes/' + referCode).once('value'); 
+                if(snap.exists()) {
+                    referrerUid = snap.val(); 
+                } else { 
+                    alert("ভুল রেফারেল কোড! অনুগ্রহ করে সঠিক কোডটি দিন।"); 
+                    throw new Error(); 
+                } 
+            } catch(e) { 
+                document.getElementById('signup-btn-text').style.display = 'block'; 
+                document.getElementById('signup-spinner').style.display = 'none'; 
+                turnstile.reset('#signup-captcha'); 
+                return; 
+            } 
+            
+            auth.createUserWithEmailAndPassword(email, password).then(cred => { 
+                const code = generateCode(); 
+                const updates = {}; 
+                updates['users/' + cred.user.uid] = { 
+                    username: name, 
+                    email: email, 
+                    referBy: referrerUid, 
+                    balance: 0, 
+                    tasks: {}, 
+                    myReferralCode: code, 
+                    referralBonusGiven: false, 
+                    photoUrl: "default" 
+                }; 
+                updates['referralCodes/' + code] = cred.user.uid; 
+                if(referrerUid) updates['referredUsers/' + referrerUid + '/' + cred.user.uid] = true; 
+                
+                db.ref().update(updates).then(() => { 
+                    cred.user.updateProfile({displayName: name}); 
+                    
+                    localStorage.setItem('isRegistered', 'true');
+                    
+                    document.getElementById('login-email').value = email;
+                    document.getElementById('login-password').value = password;
+                    
+                    toggleAuth('login'); 
+                    alert("সাইনআপ সফল! অনুগ্রহ করে নিচে লগইন করুন।"); 
+                }); 
+            }).catch(e => alert("Error: " + e.message)).finally(() => { 
+                document.getElementById('signup-btn-text').style.display = 'block'; 
+                document.getElementById('signup-spinner').style.display = 'none'; 
+                turnstile.reset('#signup-captcha'); 
+            });
+        });
+
+        document.getElementById('login-form').addEventListener('submit', function(e) {
+            e.preventDefault(); 
+            const turnstileResponse = turnstile.getResponse('#login-captcha');
+            if (!turnstileResponse) { alert("অনুগ্রহ করে ভেরিফিকেশনটি সম্পূর্ণ হতে দিন!"); return; }
+
+            document.getElementById('login-btn-text').style.display = 'none'; 
+            document.getElementById('login-spinner').style.display = 'block';
+            
+            auth.signInWithEmailAndPassword(document.getElementById('login-email').value, document.getElementById('login-password').value).then(() => { 
+                document.getElementById('login-screen').style.display = 'none'; 
+            }).catch(e => alert("Login Failed: " + e.message)).finally(() => { 
+                document.getElementById('login-btn-text').style.display = 'block'; 
+                document.getElementById('login-spinner').style.display = 'none'; 
+                turnstile.reset('#login-captcha'); 
+            });
+        });
+
+        auth.onAuthStateChanged(user => { 
+            if(user) { 
+                document.getElementById('login-screen').style.display = 'none'; 
+                document.getElementById('signup-screen').style.display = 'none'; 
+                loadUserData(user.uid); 
+            } else { 
+                document.getElementById('login-screen').style.display = 'flex'; 
+                currentUserData = null; 
+                if(userListenerRef) { userListenerRef.off(); userListenerRef = null; }
+                if(referListenerRef) { referListenerRef.off(); referListenerRef = null; }
+            } 
+        });
+
+        function loadUserData(uid) {
+            if (userListenerRef) userListenerRef.off();
+            userListenerRef = db.ref('users/' + uid);
+            
+            userListenerRef.on('value', snap => {
+                currentUserData = snap.val(); 
+                if(!currentUserData) return;
+                
+                document.getElementById('main-balance').innerText = '৳' + parseFloat(currentUserData.balance || 0).toFixed(2);
+                document.getElementById('user-display-name').innerText = "স্বাগতম, " + (currentUserData.username || "User");
+                document.getElementById('profile-user-name').innerText = currentUserData.username; 
+                document.getElementById('profile-user-email').innerText = currentUserData.email; 
+                document.getElementById('edit-name-input').value = currentUserData.username;
+                
+                let code = currentUserData.myReferralCode; 
+                if(!code) { 
+                    code = generateCode(); 
+                    db.ref().update({['users/'+uid+'/myReferralCode']: code, ['referralCodes/'+code]: uid}); 
+                }
+                document.getElementById('my-referral-code').innerText = code; 
+                document.getElementById('my-referral-link').innerText = "https://online-income-bd-nine.vercel.app/?ref=" + code;
+                
+                const pic = currentUserData.photoUrl && currentUserData.photoUrl !== "default" ? currentUserData.photoUrl : "https://i.postimg.cc/FRyq7c1v/IMG-20251128-073435.jpg";
+                document.getElementById('profile-pic').src = pic; 
+                document.getElementById('edit-preview-pic').src = pic;
+            });
+
+            if (referListenerRef) referListenerRef.off();
+            referListenerRef = db.ref('referredUsers/' + uid);
+            referListenerRef.on('value', snap => { 
+                document.getElementById('total-referred').innerText = snap.numChildren() + " People"; 
+            });
+        }
+
+        function switchTab(pageId, pageTitle, element, showBack = false) { 
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active')); 
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active')); 
+            document.getElementById(pageId).classList.add('active'); 
+            if(element) element.classList.add('active'); 
+            document.getElementById('app-title').innerText = pageTitle; 
+            document.getElementById('back-icon').style.display = showBack ? 'block' : 'none'; 
+            document.getElementById('top-bar').style.display = (pageId === 'profile' || pageId === 'edit-profile' || pageId === 'task-details') ? 'none' : 'block';
+        }
+        
+        function goBack() { switchTab('home', 'Home', document.querySelector('.nav-item:first-child')); }
+        function logout() { auth.signOut().then(() => location.reload()); }
+        function previewPic(e) { if(e.target.files[0]) { const r = new FileReader(); r.onload = (ev) => { document.getElementById('edit-preview-pic').src = ev.target.result; selectedPhotoBase64 = ev.target.result; }; r.readAsDataURL(e.target.files[0]); } }
+        function saveProfile(e) { e.preventDefault(); const newName = document.getElementById('edit-name-input').value; const updates = { ['users/' + auth.currentUser.uid + '/username']: newName }; if(selectedPhotoBase64) updates['users/' + auth.currentUser.uid + '/photoUrl'] = selectedPhotoBase64; db.ref().update(updates).then(() => { auth.currentUser.updateProfile({displayName: newName}); alert("প্রোফাইল আপডেট হয়েছে!"); goBack(); }); }
+        
+        function copyText(text, btn, type) {
+            const textArea = document.createElement("textarea");
+            textArea.value = text;
+            textArea.style.position = "fixed"; 
+            textArea.style.left = "-999999px";
+            document.body.appendChild(textArea);
+            textArea.select();
+            textArea.setSelectionRange(0, 99999); 
+
+            try {
+                document.execCommand('copy'); 
+                
+                const origBg = btn.style.background;
+                const origHtml = btn.innerHTML;
+                const origInnerText = btn.innerText;
+
+                if(type === 'Link' && btn.classList.contains('link-copy-btn')) {
+                    btn.innerHTML = '<i class="fas fa-check"></i>';
+                } else {
+                    btn.innerText = 'Copied!';
+                    btn.style.background = '#1cbd55';
+                }
+
+                const toast = document.getElementById('toast');
+                document.getElementById('toast-msg').innerText = type + ' Copied!';
+                toast.classList.add('show');
+
+                setTimeout(() => {
+                    if(type === 'Link' && btn.classList.contains('link-copy-btn')) {
+                        btn.innerHTML = origHtml;
+                    } else {
+                        btn.innerText = origInnerText;
+                        btn.style.background = origBg;
+                    }
+                    toast.classList.remove('show');
+                }, 2000);
+
+            } catch (err) {
+                alert('কপি করা সম্ভব হয়নি, অনুগ্রহ করে ম্যানুয়ালি কপি করুন।');
+            }
+
+            document.body.removeChild(textArea);
+        }
+    </script>
+</body>
+</html>
